@@ -16,6 +16,7 @@
 * [ADR-006: Módulo de Administrador y Gestión Dinámica de Canchas Fuera de Alcance en v1](#adr-006-módulo-de-administrador-y-gestión-dinámica-de-canchas-fuera-de-alcance-en-v1)
 * [ADR-007: Zona Horaria Oficial (America/Panama), Unificación de Estados y Evaluación Perezosa](#adr-007-zona-horaria-oficial-americapanama-unificación-de-estados-y-evaluación-perezosa)
 * [ADR-008: Stack Tecnológico TypeScript + MySQL y Decisiones del Modelo de Datos y la API](#adr-008-stack-tecnológico-typescript--mysql-y-decisiones-del-modelo-de-datos-y-la-api)
+* [ADR-009: Cambio de Requerimiento — Margen de 15 Minutos y Reservas de Dos Horas](#adr-009-cambio-de-requerimiento--margen-de-15-minutos-y-reservas-de-dos-horas)
 
 ---
 
@@ -138,3 +139,22 @@
 * **Consecuencias:**  
   * *Positivas:* un solo lenguaje y esquemas de validación compartidos entre frontend y backend; la doble reserva queda bloqueada también a nivel de base de datos; las pruebas de concurrencia corren contra MySQL real.
   * *Negativas:* Prisma no modela columnas generadas ni `CHECK`, por lo que requieren una migración SQL manual; el equipo necesita Docker o MySQL instalado para ejecutar las pruebas de integración.
+
+---
+
+### ADR-009: Cambio de Requerimiento — Margen de 15 Minutos y Reservas de Dos Horas
+* **Estado:** Aceptado (issue #5, decisión en #16)
+* **Fecha:** 2026-11-28
+* **Autores:** David (Architecture Lead), en representación del equipo
+* **Contexto:**  
+  A mitad del desarrollo el complejo pide (1) un margen obligatorio de 15 minutos entre partidos de la misma cancha para limpieza y riego, y (2) poder reservar dos horas seguidas en una sola reserva. Es el cambio inesperado que exige la rúbrica (punto 13) y que ADR-005 dejó planificado.
+* **Opciones consideradas:**
+  1. **Inicios en hora exacta + margen en la regla de colisión** (elegida): los turnos vecinos de una reserva quedan bloqueados.
+  2. Inicios cada 15 minutos: aprovecha mejor la cancha, pero la grilla pasa a tener ~57 inicios y cambian casi todas las reglas y pruebas.
+  3. Grilla fija cada 75 minutos: rompe la regla "hora exacta" y complica las reservas de 2 horas.
+* **Decisión:**  
+  Mantener los inicios en hora exacta, aplicar el margen de 15 minutos en la fórmula de BR-01 (`BOOKING_BUFFER_MINUTES = 15`) y permitir duraciones de 60 o 120 minutos (`duration_minutes`, por defecto 60). La grilla agrega el estado `MANTENIMIENTO` y el campo `max_duration_minutes`.
+* **Consecuencias:**  
+  * *Positivas:* cambio acotado y trazable (el código ya recibía el margen como parámetro desde ADR-003/architecture §9); compatible con los clientes existentes (`duration_minutes` es opcional); la base de datos refuerza las duraciones válidas con un `CHECK`.
+  * *Negativas:* cada reserva bloquea también el turno anterior y el posterior, lo que reduce la capacidad diaria de la cancha. El escenario de aceptación "turno contiguo inmediato" cambia de 201 a 409.
+

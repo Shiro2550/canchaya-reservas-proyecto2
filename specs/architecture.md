@@ -3,7 +3,7 @@
 **Proyecto:** Sistema de Reservas Especializado de Canchas Deportivas (`CanchaYa`)  
 **Curso:** Tópicos Especiales II — Prof. Regis Rivera  
 **Rol Responsable:** Estudiante 2 — Architecture / Development Lead (David)  
-**Versión:** 1.1.0  
+**Versión:** 1.2.0 (cambio de requerimiento #5)  
 **Fecha:** 2026-11-15  
 **Estado:** Aprobado y Consensuado por el Equipo (Product Lead, Dev Lead y QA Lead) — v1.1.0 fusionada en PR #23  
 
@@ -253,18 +253,24 @@ Los mensajes (`message`) son los textos definidos en `specs/business-rules.md` y
 
 ---
 
-## 9. Preparación para el Cambio de Requerimiento (BR-06 — Buffer de 15 minutos)
+## 9. Cambio de Requerimiento Aplicado (BR-06 — Margen de 15 minutos y reservas de 2 horas)
 
-La función de dominio de colisión recibe el margen como parámetro:
+La función de dominio de colisión ya recibía el margen como parámetro desde la v1, así que el cambio quedó acotado:
 
 ```ts
-hayConflicto(nueva, existente, bufferMinutos = 0): boolean
-// Conflicto ⇔ nueva.inicio < existente.fin + buffer  ∧  nueva.fin + buffer > existente.inicio
+overlaps(nueva, existente, BOOKING_BUFFER_MINUTES /* 15 */): boolean
+// Conflicto ⇔ nueva.inicio < existente.fin + 15  ∧  nueva.fin + 15 > existente.inicio
 ```
 
-* En la v1 el buffer es `0` (BR-01 tal como está especificada).
-* Cuando el Product Lead formalice BR-06, el cambio en código se limita a la configuración del buffer, la consulta SQL de solapamiento y la generación de slots, lo que deja un ciclo de cambio pequeño y trazable.
-* La definición exacta de cómo convive el buffer con los slots de 60 minutos (bloquear turnos vecinos o redefinir la grilla) queda a cargo del Product Lead en ese ciclo.
+| Pieza | Cambio |
+| :--- | :--- |
+| `@canchaya/shared` | `BOOKING_BUFFER_MINUTES = 15`, `BOOKING_DURATIONS = [60, 120]`, estado de slot `MANTENIMIENTO`, `duration_minutes` en la reserva y `max_duration_minutes` en la grilla |
+| Dominio | `assertBookableSlot` valida el fin según la duración; nueva función de estado de cada turno (PASADO → OCUPADO → MANTENIMIENTO → DISPONIBLE) |
+| Servicio de reservas | `end_time = start_time + duración`; la consulta SQL de solapamiento ya usaba el margen |
+| Base de datos | Migración `20261128000000_booking_duration` con `CHECK` de duración |
+| Frontend | Selector de 1 o 2 horas con precio total; estado `MANTENIMIENTO` en la grilla |
+
+La decisión de mantener los inicios en hora exacta está en ADR-009 (issue #16).
 
 ---
 

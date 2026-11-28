@@ -3,7 +3,7 @@
 **Proyecto:** Sistema de Reservas Especializado de Canchas Deportivas (`CanchaYa`)  
 **Curso:** Tópicos Especiales II — Prof. Regis Rivera  
 **Rol Responsable:** Estudiante 1 — Product / Spec Lead (Ivan Wu)  
-**Versión:** 1.0.0  
+**Versión:** 1.1.0 (cambio de requerimiento #5 — BR-06)  
 **Fecha:** Noviembre 2026  
 
 ---
@@ -15,6 +15,8 @@
 * **Definición Matemática del Conflicto de Horario:**
   Dada una reserva existente $E$ con intervalo $[E_{start}, E_{end})$ y una nueva solicitud $N$ con intervalo $[N_{start}, N_{end})$ para la misma cancha $C$:
   $$\text{Existe Conflicto} \iff (N_{start} < E_{end}) \land (N_{end} > E_{start}) \land (E_{status} = \text{'CONFIRMADA'})$$
+  > **Desde la v1.1 (BR-06):** el intervalo de la reserva existente se amplía con el margen de mantenimiento de 15 minutos:
+  > $$\text{Existe Conflicto} \iff (N_{start} < E_{end} + 15) \land (N_{end} + 15 > E_{start}) \land (E_{status} = \text{'CONFIRMADA'})$$
 * **Casos de Solapamiento Teórico Contemplados:**
   1. **Solapamiento Idéntico:** $N_{start} = E_{start}$ y $N_{end} = E_{end}$.
   2. **Solapamiento Interno:** $N$ está completamente contenido dentro de $E$.
@@ -33,10 +35,10 @@
 ### BR-02: Rango Operativo, Modularidad de Slots y Zona Horaria
 * **Zona Horaria Oficial del Complejo:** Todo el cálculo de horarios, validaciones de tiempo y restricciones se rige estrictamente bajo la zona horaria **`America/Panama` (UTC−5, sin horario de verano / DST)**. Los registros de persistencia y auditoría interna almacenan timestamps en formato UTC (ISO 8601 con sufijo `Z`).
 * **Horario de Operación:** El complejo opera exclusivamente de **08:00 a 23:00** hora local de Panamá (lunes a domingo).
-* **Duración Estándar y Modularidad del Turno:** Los turnos se comercializan exclusivamente en bloques discretos de **60 minutos**, iniciando siempre en hora exacta (`:00`).
-  * Ejemplos válidos: 08:00 - 09:00, 19:00 - 20:00, 22:00 - 23:00.
-  * Turnos inválidos: 08:30 - 09:15 (fraccionamiento no estándar), 17:30 - 18:30 (inicio en media hora), 23:00 - 00:00 (fuera de horario operativo). Toda petición con hora no exacta se rechaza con **HTTP 400 Bad Request** (`INVALID_TIME_SLOT`).
-* **Cálculo Servidor de `end_time`:** El cliente envía únicamente `start_time` (ej. `"18:00"`). El servidor calcula internamente `end_time = start_time + 60 min` (`"19:00"`).
+* **Duración y Modularidad del Turno (modificado por BR-06 en la v1.1):** Las reservas inician siempre en hora exacta (`:00`) y duran **60 o 120 minutos** (una o dos horas seguidas en una sola reserva), terminando como máximo a las 23:00.
+  * Ejemplos válidos: 08:00 - 09:00 (60), 19:00 - 21:00 (120), 22:00 - 23:00 (60), 21:00 - 23:00 (120).
+  * Turnos inválidos: 17:30 - 18:30 (inicio en media hora) → **HTTP 400** (`INVALID_TIME_SLOT`); 23:00 - 00:00 o 22:00 - 00:00 (terminan después del cierre) → **HTTP 400** (`OUT_OF_OPERATING_HOURS`); una duración distinta de 60 o 120 minutos (ej. 90) → **HTTP 422** (`VALIDATION_ERROR`).
+* **Cálculo Servidor de `end_time`:** El cliente envía `start_time` (ej. `"18:00"`) y, opcionalmente, `duration_minutes` (`60` o `120`; si se omite, `60`). El servidor calcula `end_time = start_time + duration_minutes` (`"19:00"` o `"20:00"`).
 * **Restricción de Tiempo Pasado:** No se permite crear reservas con fecha u hora de inicio anterior al timestamp actual en Panamá (`N_{start} \le Now()`). Peticiones en el pasado retornan **HTTP 400 Bad Request** con mensaje: `"No se pueden agendar reservas en fechas u horas pasadas."`.
 * **Disponibilidad de Slots Pasados en el Día:** En la consulta de disponibilidad del día actual, los slots cuya hora de inicio ya haya transcurrido se devuelven con estado `PASADO` (`available: false`).
 * **Límite de Anticipación Máxima (30 Días):** Un cliente puede reservar con un máximo estricto de **30 días calendario** de anticipación respecto a la fecha actual local (`booking_date \le Today() + 30`). Si la fecha supera este umbral, el sistema responde con **HTTP 400 Bad Request** con el mensaje:  
@@ -94,10 +96,10 @@ Para garantizar coherencia absoluta entre el contrato de API, la implementación
 
 | Fase | Tipo de Validación | Errores Típicos | Código HTTP |
 | :--- | :--- | :--- | :---: |
-| **1. Esquema y Formato** | Sintaxis JSON, tipos de datos, formato de email, longitud de nombre (3-80), teléfono (7-15 dígitos). | `customer_email` inválido, nombre vacío, campos faltantes. | **422 Unprocessable Entity** |
-| **2. Reglas Temporales y Negocio** | Restricciones de BR-02 evaluadas en `America/Panama`. | Fuera de 08:00-23:00, hora no exacta (ej. 17:30), fecha/hora en el pasado, fecha > 30 días. | **400 Bad Request** |
+| **1. Esquema y Formato** | Sintaxis JSON, tipos de datos, formato de email, longitud de nombre (3-80), teléfono (7-15 dígitos), duración 60 o 120. | `customer_email` inválido, nombre vacío, campos faltantes, `duration_minutes: 90`. | **422 Unprocessable Entity** |
+| **2. Reglas Temporales y Negocio** | Restricciones de BR-02 evaluadas en `America/Panama`. | Fuera de 08:00-23:00 (incluye terminar después de las 23:00), hora no exacta (ej. 17:30), fecha/hora en el pasado, fecha > 30 días. | **400 Bad Request** |
 | **3. Existencia de Recurso** | Verificación en base de datos de la cancha solicitada. | `court_id` inexistente o inactiva. | **404 Not Found** |
-| **4. Integridad y Concurrencia** | Regla anticolisión BR-01. | Cancha ya ocupada por otra reserva `CONFIRMADA` (colisión). | **409 Conflict** |
+| **4. Integridad y Concurrencia** | Regla anticolisión BR-01 con el margen de BR-06. | Cancha ya ocupada por otra reserva `CONFIRMADA`, o sin los 15 minutos de margen. | **409 Conflict** |
 
 ### 2.2 Cancelación de Reserva (`POST /api/v1/bookings/{booking_id}/cancel`)
 
@@ -123,6 +125,15 @@ La grilla usa el mismo rango de fechas que las reservas (BR-02):
 
 La fecha de hoy es válida: las horas que ya transcurrieron se devuelven con estado `PASADO`.
 
+**Estado de cada turno (v1.1, BR-06).** Se evalúa en este orden:
+
+| Estado | Cuándo | `max_duration_minutes` |
+| :--- | :--- | :---: |
+| `PASADO` | Hoy, y la hora de inicio ya transcurrió | 0 |
+| `OCUPADO` | Una reserva `CONFIRMADA` cubre ese turno | 0 |
+| `MANTENIMIENTO` | No está ocupado, pero una reserva de 60 min ahí violaría el margen de 15 min | 0 |
+| `DISPONIBLE` | Se puede reservar al menos 1 hora | 60, o 120 si también caben 2 horas seguidas (margen incluido y fin ≤ 23:00) |
+
 ### 2.4 Códigos de Reserva Mal Formados
 
 Si el `booking_id` recibido en la URL no cumple el formato de BR-03 (por ejemplo `abc` o `cy-7k3m9qxa`), el sistema responde **404 Not Found** (`BOOKING_NOT_FOUND`), con el mismo mensaje que para un código inexistente. Así no se revela a quien intenta adivinar códigos cuál es el formato válido.
@@ -141,10 +152,20 @@ Toda respuesta de error debe retornar la estructura estándar:
 
 ---
 
-### BR-06: Preparación para Cambio Inesperado de Requerimiento (Ciclo 2)
-*(Requisito curricular del Proyecto 2: introducción de un cambio no planificado a mitad del desarrollo)*
-* **Candidato Principal de Cambio de Requerimiento:**
-  * **Regla BR-06A (Buffer de Mantenimiento entre Turnos):** Se introducirá la exigencia de un margen de seguridad de 15 minutos de limpieza y riego de cancha entre partidos consecutivos, modificando el cálculo de colisiones.
-  * *O alternativamente:*
-  * **Regla BR-06B (Suplemento de Iluminación Nocturna):** Las reservas que inicien a partir de las 18:00 deben incluir obligatoriamente el servicio de iluminación en la tarifa y confirmación.
-* Esta regla se mantiene en borrador de producto y se inyectará formalmente durante la simulación de cambio para evidenciar la trazabilidad solicitada por el profesor.
+### BR-06: Margen de Mantenimiento entre Turnos y Reservas de Dos Horas (Cambio de Requerimiento — v1.1)
+*(Requisito curricular del Proyecto 2, punto 13: cambio introducido a mitad del desarrollo. Solicitud: issue #5, 2026-11-28 · Decisión de diseño: issue #16 · ADR-009.)*
+
+* **BR-06A — Margen de mantenimiento de 15 minutos:** entre el fin de una reserva `CONFIRMADA` y el inicio de la siguiente en la **misma cancha** debe haber al menos **15 minutos** para limpieza y riego (y lo mismo hacia atrás).
+  $$\text{Conflicto} \iff (N_{start} < E_{end} + 15) \land (N_{end} + 15 > E_{start})$$
+  * Como los turnos inician en hora exacta, el turno inmediatamente **anterior** y el inmediatamente **posterior** a una reserva quedan bloqueados por mantenimiento.
+  * Ejemplo: con una reserva de 18:00 a 19:00, no se puede reservar 17:00–18:00 ni 19:00–20:00. El siguiente inicio libre es 20:00 y el anterior que termina a tiempo es 16:00–17:00.
+  * En otra cancha no aplica: el margen es por cancha.
+  * Una violación del margen es una colisión: **HTTP 409** (`BOOKING_CONFLICT`) con el mensaje de BR-01.
+* **BR-06B — Reservas de dos horas seguidas:** una reserva puede durar **60 o 120 minutos** con un solo código `booking_id`.
+  * Las dos horas deben estar libres y respetar el margen con las reservas vecinas.
+  * Debe terminar a más tardar a las 23:00: el último inicio para 120 minutos es 21:00.
+  * La cancelación (BR-05) libera las dos horas a la vez; la ventana de 2 horas se mide contra el inicio.
+  * El precio referencial que se muestra es tarifa por hora × horas reservadas (no hay cobro en línea en la v1).
+* **Grilla de disponibilidad:** los turnos bloqueados por el margen se muestran con el estado `MANTENIMIENTO` (ver sección 2.3).
+* La alternativa considerada en el borrador (suplemento de iluminación nocturna) se descartó.
+

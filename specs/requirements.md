@@ -3,7 +3,7 @@
 **Proyecto:** Sistema de Reservas Especializado de Canchas Deportivas (`CanchaYa`)  
 **Curso:** Tópicos Especiales II — Prof. Regis Rivera  
 **Rol Responsable:** Estudiante 1 — Product / Spec Lead (Ivan Wu)  
-**Versión:** 1.0.0  
+**Versión:** 1.1.0 (cambio de requerimiento #5)  
 **Fecha:** Noviembre 2026  
 
 ---
@@ -65,8 +65,8 @@
 | ID | Módulo | Requisito Funcional | Prioridad |
 | :--- | :--- | :--- | :--- |
 | **RF-01** | Catálogo | El sistema debe listar las canchas deportivas activas, indicando nombre, tipo de deporte (Fútbol 7, Pádel, Tenis, Básquetbol), tarifa por hora y estado operativo. | Alta (Must) |
-| **RF-02** | Disponibilidad | El sistema debe calcular y presentar los slots horarios de 60 minutos (dentro del rango 08:00 a 23:00 en zona horaria America/Panama) para una fecha y cancha seleccionada, distinguiendo entre `DISPONIBLE`, `OCUPADO` y `PASADO` (horas ya transcurridas en la fecha actual). | Alta (Must) |
-| **RF-03** | Registro de Reserva | El sistema debe permitir registrar una reserva recibiendo: ID de cancha, fecha, hora de inicio (`start_time`), nombre del cliente (3-80 caracteres), teléfono de contacto (7-15 dígitos numéricos válidos) y email con formato RFC válido. La hora de fin (`end_time`) será calculada automáticamente por el servidor (`start_time + 60 min`). No se solicitará contraseña ni autenticación previa. | Alta (Must) |
+| **RF-02** | Disponibilidad | El sistema debe calcular y presentar los slots horarios de 60 minutos (dentro del rango 08:00 a 23:00 en zona horaria America/Panama) para una fecha y cancha seleccionada, distinguiendo entre `DISPONIBLE`, `OCUPADO`, `MANTENIMIENTO` (bloqueado por el margen de 15 min de BR-06) y `PASADO` (horas ya transcurridas en la fecha actual), e indicando si en cada turno libre caben 1 o 2 horas. | Alta (Must) |
+| **RF-03** | Registro de Reserva | El sistema debe permitir registrar una reserva recibiendo: ID de cancha, fecha, hora de inicio (`start_time`), nombre del cliente (3-80 caracteres), teléfono de contacto (7-15 dígitos numéricos válidos) y email con formato RFC válido. El cliente elige una duración de 60 o 120 minutos (BR-06B; por defecto 60) y la hora de fin (`end_time`) la calcula el servidor (`start_time + duración`). No se solicitará contraseña ni autenticación previa. | Alta (Must) |
 | **RF-04** | Generación de ID Único | Tras crear exitosamente la reserva, el sistema debe generar y retornar un identificador alfanumérico único no predecible con formato `CY-` + 8 caracteres criptográficamente seguros en base32 sin caracteres ambiguos (ej. `CY-7K3M9QXA`, ~1.1 billones de combinaciones), protegido contra ataques de enumeración mediante limitación de tasa (*rate limiting*). | Alta (Must) |
 | **RF-05** | Prevención de Doble Reserva | El sistema debe validar que no exista una reserva con estado `CONFIRMADA` para la misma cancha en el mismo intervalo de tiempo. Si hay conflicto, debe rechazar la transacción con código de error HTTP `409 Conflict`. | Crítica (Must) |
 | **RF-06** | Consulta por Código | El sistema debe proveer una función/endpoint para consultar una reserva específica mediante su `booking_id`, devolviendo todos los datos del turno y su estado canónico actual. | Alta (Must) |
