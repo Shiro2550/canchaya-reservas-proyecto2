@@ -1,0 +1,79 @@
+# Integración continua de CanchaYa (TASK-20, issue #36).
+# En cada push a main y en cada Pull Request: tipos, pruebas contra MySQL 8.4 real, build de la web
+# y construcción de la imagen Docker.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tipos, pruebas y build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: canchaya
+          MYSQL_USER: canchaya
+          MYSQL_PASSWORD: canchaya
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=30
+
+    env:
+      DATABASE_URL: mysql://canchaya:canchaya@127.0.0.1:3306/canchaya
+      SHADOW_DATABASE_URL: mysql://canchaya:canchaya@127.0.0.1:3306/canchaya_shadow
+      TEST_DATABASE_URL: mysql://canchaya:canchaya@127.0.0.1:3306/canchaya_test
+
+    steps:
+      - name: Obtener el código
+        uses: actions/checkout@v4
+
+      - name: Instalar Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Crear las bases de pruebas (igual que docker/mysql/init.sql)
+        run: mysql -h 127.0.0.1 -uroot -proot < docker/mysql/init.sql
+
+      - name: Instalar dependencias (genera el cliente de Prisma)
+        run: npm ci --no-audit --no-fund
+
+      - name: Verificar tipos
+        run: npm run typecheck
+
+      - name: Aplicar migraciones a la base de desarrollo
+        run: npm run db:deploy
+
+      - name: Pruebas automatizadas (unitarias + integración + doble reserva)
+        run: npm test
+
+      - name: Compilar la web
+        run: npm run build -w @canchaya/frontend
+
+  docker:
+    name: Imagen Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Obtener el código
+        uses: actions/checkout@v4
+
+      - name: Construir la imagen de la aplicación
+        run: docker build -t canchaya-app:ci .
