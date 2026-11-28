@@ -63,6 +63,7 @@ describe("Característica 2: Registro de reserva sin login", () => {
     ["fecha inexistente", { date: "2026-02-30" }, "date"],
     ["hora fuera de formato", { start_time: "24:00" }, "start_time"],
     ["cancha vacía", { court_id: "" }, "court_id"],
+    ["duración de 90 minutos (BR-06B)", { duration_minutes: 90 }, "60 o 120 minutos"],
   ])("rechaza %s con 422 VALIDATION_ERROR", async (_name, overrides, expectedInMessage) => {
     const res = await createBooking(app, overrides);
     expect(res.statusCode).toBe(422);
@@ -127,7 +128,8 @@ describe("Catálogo de canchas (RF-01)", () => {
 });
 
 describe("Característica 4: Grilla de disponibilidad", () => {
-  it("el día actual (10:30) marca PASADO las horas iniciadas y OCUPADO las reservadas", async () => {
+  // CAMBIO #5 (BR-06A): los turnos vecinos de la reserva pasan de DISPONIBLE a MANTENIMIENTO.
+  it("el día actual (10:30) marca PASADO las horas iniciadas, OCUPADO las reservadas y MANTENIMIENTO sus vecinas", async () => {
     const at1030 = await makeApp(prisma, fixedClock("2026-11-20T15:30:00.000Z")); // 10:30 en Panamá
     try {
       expect((await createBooking(at1030, { start_time: "12:00" })).statusCode).toBe(201);
@@ -139,9 +141,17 @@ describe("Característica 4: Grilla de disponibilidad", () => {
       expect(byTime["08:00"]).toBe("PASADO");
       expect(byTime["09:00"]).toBe("PASADO");
       expect(byTime["10:00"]).toBe("PASADO");
-      expect(byTime["11:00"]).toBe("DISPONIBLE");
+      expect(byTime["11:00"]).toBe("MANTENIMIENTO");
       expect(byTime["12:00"]).toBe("OCUPADO");
-      expect(slots.at(-1)).toEqual({ start_time: "22:00", end_time: "23:00", status: "DISPONIBLE", available: true });
+      expect(byTime["13:00"]).toBe("MANTENIMIENTO");
+      expect(byTime["14:00"]).toBe("DISPONIBLE");
+      expect(slots.at(-1)).toEqual({
+        start_time: "22:00",
+        end_time: "23:00",
+        status: "DISPONIBLE",
+        available: true,
+        max_duration_minutes: 60,
+      });
     } finally {
       await at1030.close();
     }
