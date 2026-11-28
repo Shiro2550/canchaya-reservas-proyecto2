@@ -15,10 +15,15 @@ export const MAX_ADVANCE_DAYS = 30;
 export const CANCELLATION_WINDOW_MINUTES = 120;
 
 /**
- * Margen entre turnos consecutivos de la misma cancha.
- * En la v1 es 0 (BR-01 tal como está); el cambio de requerimiento BR-06 (#5, #16) lo modificará.
+ * Margen de mantenimiento entre turnos consecutivos de la misma cancha (BR-06A, cambio #5).
+ * En la v1.0 era 0; desde la v1.1 son 15 minutos de limpieza y riego.
  */
-export const BOOKING_BUFFER_MINUTES = 0;
+export const BOOKING_BUFFER_MINUTES = 15;
+
+/** Duraciones permitidas para una reserva: 1 o 2 horas seguidas (BR-06B, cambio #5). */
+export const BOOKING_DURATIONS = [60, 120] as const;
+export type BookingDuration = (typeof BOOKING_DURATIONS)[number];
+export const DEFAULT_BOOKING_DURATION: BookingDuration = 60;
 
 /** Deportes del catálogo (RF-01). */
 export const SPORTS = ["FUTBOL_7", "PADEL", "TENIS", "BASQUETBOL"] as const;
@@ -35,8 +40,11 @@ export const SPORT_LABELS: Record<Sport, string> = {
 export const BOOKING_STATUSES = ["CONFIRMADA", "CANCELADA", "COMPLETADA"] as const;
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
-/** Estados de un slot en la grilla de disponibilidad (RF-02). */
-export const SLOT_STATUSES = ["DISPONIBLE", "OCUPADO", "PASADO"] as const;
+/**
+ * Estados de un slot en la grilla de disponibilidad (RF-02).
+ * MANTENIMIENTO: libre, pero bloqueado por el margen de 15 min de una reserva vecina (BR-06A).
+ */
+export const SLOT_STATUSES = ["DISPONIBLE", "OCUPADO", "MANTENIMIENTO", "PASADO"] as const;
 export type SlotStatus = (typeof SLOT_STATUSES)[number];
 
 /** Código de reserva: `CY-` + 8 caracteres sin ambigüedades (BR-03, ADR-002). */

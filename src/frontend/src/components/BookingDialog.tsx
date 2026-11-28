@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useNavigate } from "react-router";
@@ -5,10 +6,12 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { CalendarDays, Clock, Loader2, MapPin } from "lucide-react";
 import {
+  BOOKING_DURATIONS,
   customerEmailSchema,
   customerNameSchema,
   customerPhoneSchema,
   type AvailabilitySlot,
+  type BookingDuration,
   type CourtResponse,
 } from "@canchaya/shared";
 import { Button } from "@/components/ui/button";
@@ -16,7 +19,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Input, Label } from "@/components/ui/primitives";
 import { ApiError, useCreateBooking } from "@/lib/api";
 import { longDateLabel } from "@/lib/dates";
-import { formatMoney } from "@/lib/utils";
+import { cn, formatMoney } from "@/lib/utils";
 
 /** Mismas reglas que valida la API (BR-03), compartidas desde @canchaya/shared. */
 const contactSchema = z.object({
@@ -42,6 +45,12 @@ export function BookingDialog({ court, date, slot, onClose }: Props) {
     mode: "onTouched",
   });
   const { errors } = form.formState;
+  // Duración de la reserva: 1 o 2 horas seguidas (BR-06B). 2 h solo si el turno lo permite.
+  const [duration, setDuration] = useState<BookingDuration>(60);
+  const maxDuration = slot?.max_duration_minutes ?? 60;
+  useEffect(() => setDuration(60), [slot?.start_time]);
+  const endTime = slot ? addMinutes(slot.start_time, duration) : "";
+  const total = Number(court.hourly_rate) * (duration / 60);
 
   const submit = form.handleSubmit(async (contact) => {
     if (!slot) return;
@@ -50,6 +59,7 @@ export function BookingDialog({ court, date, slot, onClose }: Props) {
         court_id: court.id,
         date,
         start_time: slot.start_time,
+        duration_minutes: duration,
         ...contact,
       });
       onClose();
@@ -96,10 +106,44 @@ export function BookingDialog({ court, date, slot, onClose }: Props) {
               <Clock className="size-4 text-brand-600" />
               <dt className="sr-only">Horario</dt>
               <dd>
-                {slot.start_time} – {slot.end_time} · <span className="font-semibold">{formatMoney(court.hourly_rate)}</span>
+                {slot.start_time} – {endTime} · <span className="font-semibold">{formatMoney(total)}</span>
               </dd>
             </div>
           </dl>
+        )}
+
+        {slot && (
+          <fieldset className="mt-5">
+            <legend className="text-sm font-medium">Duración</legend>
+            <div className="mt-1.5 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Duración de la reserva">
+              {BOOKING_DURATIONS.map((minutes) => {
+                const allowed = minutes <= maxDuration;
+                const selected = duration === minutes;
+                return (
+                  <button
+                    key={minutes}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    disabled={!allowed}
+                    onClick={() => setDuration(minutes)}
+                    className={cn(
+                      "rounded-xl border px-3 py-2.5 text-left text-sm transition disabled:cursor-not-allowed disabled:opacity-40",
+                      selected
+                        ? "border-brand-600 bg-brand-50 font-semibold text-brand-900 dark:bg-brand-900/40 dark:text-brand-50"
+                        : "border-slate-200 hover:border-brand-400 dark:border-slate-700",
+                    )}
+                  >
+                    {minutes === 60 ? "1 hora" : "2 horas seguidas"}
+                    <span className="block text-xs font-normal text-slate-500">
+                      {allowed ? formatMoney(Number(court.hourly_rate) * (minutes / 60)) : "No disponible desde este turno"}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-1.5 text-xs text-slate-500">Entre partidos se dejan 15 minutos de mantenimiento de la cancha.</p>
+          </fieldset>
         )}
 
         <form onSubmit={submit} className="mt-5 grid gap-4" noValidate>
@@ -158,4 +202,11 @@ function Field({ id, label, error, children }: { id: string; label: string; erro
       )}
     </div>
   );
+}
+
+/** "18:00" + 120 → "20:00" */
+function addMinutes(time: string, minutes: number): string {
+  const [hh, mm] = time.split(":").map(Number);
+  const total = hh! * 60 + mm! + minutes;
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }

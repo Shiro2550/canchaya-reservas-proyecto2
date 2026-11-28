@@ -2,7 +2,6 @@ import {
   BOOKING_BUFFER_MINUTES,
   BOOKING_CODE_REGEX,
   ERROR_MESSAGES,
-  SLOT_MINUTES,
   type BookingResponse,
   type CreateBookingRequest,
 } from "@canchaya/shared";
@@ -44,8 +43,8 @@ export class BookingsService {
   async create(input: CreateBookingRequest): Promise<BookingResponse> {
     const now = toLocalMoment(this.clock.now(), this.timeZone);
     const start = timeToMinutes(input.start_time);
-    const end = start + SLOT_MINUTES;
-    assertBookableSlot(input.date, start, now);
+    const end = start + input.duration_minutes; // 60 o 120 (BR-06B)
+    assertBookableSlot(input.date, start, now, input.duration_minutes);
 
     for (let attempt = 1; attempt <= MAX_CODE_ATTEMPTS; attempt++) {
       try {
@@ -56,7 +55,7 @@ export class BookingsService {
               SELECT id, is_active FROM courts WHERE id = ${input.court_id} FOR UPDATE`;
             if (!courts[0]?.is_active) throw new AppError("COURT_NOT_FOUND", ERROR_MESSAGES.COURT_NOT_FOUND);
 
-            // Fórmula BR-01 sobre reservas CONFIRMADAS, con el margen de BR-06 como parámetro.
+            // Fórmula BR-01 sobre reservas CONFIRMADAS con el margen de 15 min de BR-06A.
             const clashes = await tx.$queryRaw<{ id: bigint }[]>`
               SELECT id FROM bookings
               WHERE court_id = ${input.court_id}
@@ -156,6 +155,7 @@ export class BookingsService {
       date: stored.date,
       start_time: minutesToTime(stored.startMinutes),
       end_time: minutesToTime(stored.endMinutes),
+      duration_minutes: stored.endMinutes - stored.startMinutes,
       customer_name: b.customerName,
       customer_email: b.customerEmail,
       customer_phone: b.customerPhone,

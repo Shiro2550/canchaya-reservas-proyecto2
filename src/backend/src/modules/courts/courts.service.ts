@@ -1,7 +1,8 @@
-import { ERROR_MESSAGES, SLOT_MINUTES, type AvailabilitySlot, type CourtResponse } from "@canchaya/shared";
+import { ERROR_MESSAGES, type AvailabilitySlot, type CourtResponse } from "@canchaya/shared";
 import type { PrismaClient } from "../../db/client";
 import type { Clock } from "../../domain/clock";
-import { assertQueryableDate, slotStarts } from "../../domain/schedule";
+import { computeSlots } from "../../domain/availability";
+import { assertQueryableDate } from "../../domain/schedule";
 import { dateToDb, minutesFromDb, minutesToTime, toLocalMoment } from "../../domain/time";
 import { AppError } from "../../shared/errors";
 
@@ -19,7 +20,7 @@ export class CourtsService {
   }
 
   /**
-   * RF-02: grilla de slots de 60 min para una fecha (business-rules.md 2.3).
+   * RF-02: grilla de slots de 60 min para una fecha, con estado y duración máxima (business-rules.md 2.3, BR-06).
    * Orden: formato (422, en la ruta) → rango de fechas (400) → cancha existente (404).
    */
   async availability(courtId: string, date: string): Promise<AvailabilitySlot[]> {
@@ -35,12 +36,13 @@ export class CourtsService {
     });
     const taken = confirmed.map((b) => ({ start: minutesFromDb(b.startTime), end: minutesFromDb(b.endTime) }));
 
-    return slotStarts().map((start) => {
-      const end = start + SLOT_MINUTES;
-      const isPast = date === now.date && start <= now.minutes;
-      const isTaken = taken.some((t) => start < t.end && end > t.start);
-      const status = isPast ? "PASADO" : isTaken ? "OCUPADO" : "DISPONIBLE";
-      return { start_time: minutesToTime(start), end_time: minutesToTime(end), status, available: status === "DISPONIBLE" };
-    });
+    // Estados con el margen de mantenimiento y la duración máxima por inicio (BR-06).
+    return computeSlots(date, now, taken).map((slot) => ({
+      start_time: minutesToTime(slot.start),
+      end_time: minutesToTime(slot.end),
+      status: slot.status,
+      available: slot.status === "DISPONIBLE",
+      max_duration_minutes: slot.maxDuration,
+    }));
   }
 }
