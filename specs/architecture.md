@@ -3,7 +3,7 @@
 **Proyecto:** Sistema de Reservas Especializado de Canchas Deportivas (`CanchaYa`)  
 **Curso:** Tópicos Especiales II — Prof. Regis Rivera  
 **Rol Responsable:** Estudiante 2 — Architecture / Development Lead (David)  
-**Versión:** 1.1.0  
+**Versión:** 1.2.0 (cambio de requerimiento #5)  
 **Fecha:** 2026-11-15  
 **Estado:** Aprobado y Consensuado por el Equipo (Product Lead, Dev Lead y QA Lead) — v1.1.0 fusionada en PR #23  
 
@@ -18,7 +18,7 @@
 | :--- | :--- | :--- |
 | **AS-01** | **Administrador fuera de alcance en la v1.** US-06 (agenda general) y el bloqueo de canchas no se implementan. Las canchas se cargan mediante datos semilla (*seed*) en la base de datos. | **Aprobado** — Registrado en `docs/decisions.md` (ADR-006) |
 | **AS-02** | Estados canónicos de la reserva: `CONFIRMADA`, `CANCELADA`, `COMPLETADA`. | **Aprobado** — Unificado en RF-08, US-04, BR-04 y ADR-007 |
-| **AS-03** | El cliente envía solo `start_time`; el servidor calcula `end_time = start_time + 60 min`. | **Aprobado** — Formalizado en RF-03, BR-02 y `specs/api.md` |
+| **AS-03** | El cliente envía `start_time` y `duration_minutes` (60 o 120, por defecto 60); el servidor calcula `end_time = start_time + duración`. | **Aprobado** — Formalizado en RF-03, BR-02, BR-06 y `specs/api.md` (actualizado por el cambio #5) |
 | **AS-04** | Zona horaria del complejo: **America/Panama** (UTC−5, sin horario de verano). | **Aprobado** — Registrado en BR-02 y `docs/decisions.md` (ADR-007) |
 | **AS-05** | El estado `COMPLETADA` se calcula al leer la reserva (si está `CONFIRMADA` y ya pasó su hora de fin), sin tareas programadas. | **Aprobado** — Formalizado en BR-04 y ADR-007 |
 | **AS-06** | Códigos HTTP y orden de validación según la sección 6 de este documento. | **Aprobado** — Formalizado en BR-05, `specs/api.md` y `specs/acceptance-criteria.md` |
@@ -253,18 +253,24 @@ Los mensajes (`message`) son los textos definidos en `specs/business-rules.md` y
 
 ---
 
-## 9. Preparación para el Cambio de Requerimiento (BR-06 — Buffer de 15 minutos)
+## 9. Cambio de Requerimiento Aplicado (BR-06 — Margen de 15 minutos y reservas de 2 horas)
 
-La función de dominio de colisión recibe el margen como parámetro:
+La función de dominio de colisión ya recibía el margen como parámetro desde la v1, así que el cambio quedó acotado:
 
 ```ts
-hayConflicto(nueva, existente, bufferMinutos = 0): boolean
-// Conflicto ⇔ nueva.inicio < existente.fin + buffer  ∧  nueva.fin + buffer > existente.inicio
+overlaps(nueva, existente, BOOKING_BUFFER_MINUTES /* 15 */): boolean
+// Conflicto ⇔ nueva.inicio < existente.fin + 15  ∧  nueva.fin + 15 > existente.inicio
 ```
 
-* En la v1 el buffer es `0` (BR-01 tal como está especificada).
-* Cuando el Product Lead formalice BR-06, el cambio en código se limita a la configuración del buffer, la consulta SQL de solapamiento y la generación de slots, lo que deja un ciclo de cambio pequeño y trazable.
-* La definición exacta de cómo convive el buffer con los slots de 60 minutos (bloquear turnos vecinos o redefinir la grilla) queda a cargo del Product Lead en ese ciclo.
+| Pieza | Cambio |
+| :--- | :--- |
+| `@canchaya/shared` | `BOOKING_BUFFER_MINUTES = 15`, `BOOKING_DURATIONS = [60, 120]`, estado de slot `MANTENIMIENTO`, `duration_minutes` en la reserva y `max_duration_minutes` en la grilla |
+| Dominio | `assertBookableSlot` valida el fin según la duración; nueva función de estado de cada turno (PASADO → OCUPADO → MANTENIMIENTO → DISPONIBLE) |
+| Servicio de reservas | `end_time = start_time + duración`; la consulta SQL de solapamiento ya usaba el margen |
+| Base de datos | Migración `20261128000000_booking_duration` con `CHECK` de duración |
+| Frontend | Selector de 1 o 2 horas con precio total; estado `MANTENIMIENTO` en la grilla |
+
+La decisión de mantener los inicios en hora exacta está en ADR-009 (issue #16).
 
 ---
 
@@ -273,8 +279,8 @@ hayConflicto(nueva, existente, bufferMinutos = 0): boolean
 | Pantalla | Ruta | Historia | Contenido |
 | :--- | :--- | :--- | :--- |
 | Catálogo de canchas | `/` | US-01 | Tarjetas por cancha con deporte, tarifa y filtro por deporte |
-| Disponibilidad | `/canchas/:courtId?fecha=` | US-01 | Selector de fecha (hoy a +30 días) y grilla de slots `DISPONIBLE` / `OCUPADO` / `PASADO`; se refresca cada 30 s y al volver a la pestaña (OC-04) |
-| Formulario de reserva | (modal en Disponibilidad) | US-02 | Nombre, teléfono y email; validación en vivo con los mismos esquemas Zod de la API |
+| Disponibilidad | `/canchas/:courtId?fecha=` | US-01 | Selector de fecha (hoy a +30 días) y grilla de slots `DISPONIBLE` / `OCUPADO` / `MANTENIMIENTO` / `PASADO` (con "hasta 2 h" donde caben dos horas); se refresca cada 30 s y al volver a la pestaña (OC-04) |
+| Formulario de reserva | (modal en Disponibilidad) | US-02 / BR-06B | Duración de 1 o 2 horas con precio total, nombre, teléfono y email; validación en vivo con los mismos esquemas Zod de la API |
 | Confirmación y Mi reserva | `/reserva/:code` | US-02 / US-04 / US-05 / OC-03 | Código destacado con botón de copiar, detalle, estado y cancelación con confirmación (oculta si faltan < 2 h) |
 | Buscar reserva | `/mi-reserva` | US-04 | Campo de código con validación de formato |
 | Conflicto | — | US-03 | Aviso con el mensaje oficial y actualización automática de la grilla al recibir `409` |

@@ -101,4 +101,21 @@ describe("Base de datos (specs/data-model.md)", () => {
       prisma.booking.create({ data: { ...baseBooking, bookingCode: "CY-8M2K1L90" } }),
     ).rejects.toThrow(/chk_bookings_code/);
   });
+
+  it("la base acepta 2 horas y rechaza duraciones distintas de 60 o 120 min (BR-06B)", async () => {
+    const twoHours = await prisma.booking.create({
+      data: { ...baseBooking, bookingCode: "CY-7K3M9QXA", endTime: new Date("1970-01-01T20:00:00.000Z") },
+    });
+    expect(twoHours.endTime.toISOString()).toBe("1970-01-01T20:00:00.000Z");
+    await expect(
+      prisma.booking.create({
+        data: {
+          ...baseBooking,
+          courtId: "C2",
+          bookingCode: "CY-8M2K3L9Q",
+          endTime: new Date("1970-01-01T19:30:00.000Z"),
+        },
+      }),
+    ).rejects.toThrow(/chk_bookings_duration/);
+  });
 });

@@ -108,7 +108,7 @@ export function BookingPage() {
         <dl className="grid gap-4 p-6 sm:grid-cols-2">
           <Detail icon={MapPin} label="Cancha" value={b.court_name} />
           <Detail icon={CalendarDays} label="Fecha" value={longDateLabel(b.date)} />
-          <Detail icon={Clock} label="Horario" value={`${b.start_time} – ${b.end_time}`} />
+          <Detail icon={Clock} label="Horario" value={`${b.start_time} – ${b.end_time} (${b.duration_minutes === 120 ? "2 horas" : "1 hora"})`} />
           <Detail icon={User} label="A nombre de" value={b.customer_name} />
           <Detail icon={Phone} label="Teléfono" value={b.customer_phone} />
           <Detail icon={Mail} label="Correo" value={b.customer_email} />

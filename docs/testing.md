@@ -3,9 +3,9 @@
 **Proyecto:** Sistema de Reservas Especializado de Canchas Deportivas (`CanchaYa`)  
 **Curso:** Tópicos Especiales II — Prof. Regis Rivera  
 **Rol Responsable:** Estudiante 3 — QA / DevOps Lead (Jacques Martinez)  
-**Versión:** 1.0.0  
+**Versión:** 1.1.0 (cambio de requerimiento #5)  
 **Fecha:** 2026-11-28  
-**Estado:** Vigente (issue #36, milestone 4)  
+**Estado:** Vigente (issue #36, milestone 4; actualizado por el cambio #5)  
 
 ---
 
@@ -36,27 +36,30 @@ Demostrar de forma automática y repetible que CanchaYa cumple las reglas de neg
 
 | # | Prueba exigida | Archivo | Pruebas |
 | :---: | :--- | :--- | :---: |
-| 1 | **No doble reserva (OBLIGATORIA)**: 10 solicitudes simultáneas por el mismo turno → exactamente 1 con 201 y 9 con 409 | `tests/integration/conflict.test.ts` | 7 |
+| 1 | **No doble reserva (OBLIGATORIA)**: 10 solicitudes simultáneas por el mismo turno → exactamente 1 con 201 y 9 con 409 | `tests/integration/conflict.test.ts` | 8 |
 | 2 | Algoritmo anticolisión: 5 casos teóricos + contiguos + margen | `tests/unit/collision.test.ts` | 10 |
-| 3 | Reglas críticas de horario, validaciones de usuario (422), catálogo y grilla | `tests/integration/booking-rules.test.ts` | 25 |
+| 3 | Reglas críticas de horario, validaciones de usuario (422), catálogo y grilla | `tests/integration/booking-rules.test.ts` | 26 |
 | 4 | Consulta, cancelación (2 h), estados terminales, cancelaciones simultáneas y límite de intentos (429) | `tests/integration/cancellation.test.ts` | 11 |
-| 5 | Reglas de dominio: zona horaria, BR-02, estado perezoso, BR-05, código | `tests/unit/booking-rules.test.ts` | 20 |
-| 6 | Base de datos: fechas sin desplazamiento, UTC, índice único, `CHECK` | `tests/integration/foundation.test.ts` | 7 |
+| 5 | Reglas de dominio: zona horaria, BR-02 (con duración), estado perezoso, BR-05, código | `tests/unit/booking-rules.test.ts` | 21 |
+| 6 | Base de datos: fechas sin desplazamiento, UTC, índice único, `CHECK` (incluido el de duración) | `tests/integration/foundation.test.ts` | 8 |
 | 7 | Base técnica: reloj, alfabeto y formato del código, catálogo de errores | `tests/unit/foundation.test.ts` | 14 |
 | 8 | Modo producción: la API sirve la web y las rutas de la SPA | `tests/integration/web-static.test.ts` | 7 |
-| | **Total** | | **101** |
+| 9 | **Cambio #5 (BR-06):** margen de 15 min, reservas de 2 h, grilla con `MANTENIMIENTO`, concurrencia 2 h vs 1 h | `tests/integration/maintenance-buffer.test.ts` | 10 |
+| 10 | **Cambio #5 (BR-06):** `fitsAt` y `computeSlots` (estado y duración máxima de cada turno) | `tests/unit/availability.test.ts` | 19 |
+| | **Total** | | **134** |
 
 ---
 
 ## 4. Matriz de Trazabilidad: Criterios de Aceptación → Pruebas
 
-Cada escenario Gherkin de `specs/acceptance-criteria.md` tiene al menos una prueba automatizada.
+Cada uno de los **30 escenarios** Gherkin de `specs/acceptance-criteria.md` tiene al menos una prueba automatizada.
 
 | Característica | Escenario | Prueba que lo verifica |
 | :--- | :--- | :--- |
 | **1. Doble reserva** | Mismo horario exacto → 409 | `conflict.test.ts` › rechaza la reserva en el mismo horario exacto con 409 |
 | | Hora no exacta (17:30) → 400 | `conflict.test.ts` › rechaza una hora no exacta (17:30) con 400 |
-| | Horario contiguo inmediato → 201 | `conflict.test.ts` › autoriza el horario contiguo inmediato (19:00) |
+| | Horario contiguo inmediato → **409** *(modificado por el cambio #5; en la v1.0 era 201)* | `conflict.test.ts` › rechaza el horario contiguo inmediato (19:00) con 409 por el margen |
+| | Siguiente turno libre después del margen → 201 | `conflict.test.ts` › autoriza el siguiente turno libre después del margen (20:00) |
 | | Otra cancha, mismo horario → 201 | `conflict.test.ts` › autoriza la misma hora en otra cancha (C2) |
 | | Horario de una reserva cancelada → 201 | `conflict.test.ts` › permite tomar el horario de una reserva que fue cancelada |
 | **2. Reserva sin login** | Datos válidos → 201, `booking_id` y `end_time` | `booking-rules.test.ts` › crea la reserva con datos válidos… |
@@ -75,8 +78,16 @@ Cada escenario Gherkin de `specs/acceptance-criteria.md` tiene al menos una prue
 | **4. Grilla** | Día actual: horas `PASADO` y `OCUPADO` | `booking-rules.test.ts` › el día actual (10:30) marca PASADO… |
 | | Fecha pasada → 400 | `booking-rules.test.ts` › rechaza una fecha pasada |
 | | Más de 30 días → 400 | `booking-rules.test.ts` › rechaza más de 30 días |
+| **5. Margen y 2 horas (cambio #5)** | Turno inmediatamente anterior → 409 | `maintenance-buffer.test.ts` › rechaza el turno inmediatamente anterior (17:00) |
+| | El margen es por cancha → 201 | `maintenance-buffer.test.ts` › el margen es por cancha: C2 a las 19:00 se acepta |
+| | Reserva de 2 horas → 201 con un solo código | `maintenance-buffer.test.ts` › acepta una reserva de 2 horas seguidas (15:00–17:00) |
+| | 2 horas que invaden el margen → 409 | `maintenance-buffer.test.ts` › rechaza 2 horas desde las 16:00… |
+| | 2 horas después del cierre → 400 | `maintenance-buffer.test.ts` › rechaza 2 horas desde las 22:00… |
+| | Duración no permitida → 422 | `maintenance-buffer.test.ts` › rechaza una duración de 90 minutos con 422 |
+| | Grilla con `MANTENIMIENTO` y duración máxima | `maintenance-buffer.test.ts` › la grilla muestra OCUPADO, MANTENIMIENTO… |
+| | Cancelar 2 horas libera ambas horas | `maintenance-buffer.test.ts` › cancelar una reserva de 2 horas libera ambas horas |
 
-**Cobertura de reglas de negocio:** BR-01 (unitarias + integración + concurrencia + índice único), BR-02 (unitarias + integración), BR-03 (formato, alfabeto, CSPRNG, `CHECK`), BR-04 (estado perezoso, estados terminales), BR-05 (ventana de 2 h, orden 404 → 409 → 400).
+**Cobertura de reglas de negocio:** BR-01 (unitarias + integración + concurrencia + índice único), BR-02 (unitarias + integración), BR-03 (formato, alfabeto, CSPRNG, `CHECK`), BR-04 (estado perezoso, estados terminales), BR-05 (ventana de 2 h, orden 404 → 409 → 400), BR-06 (margen de 15 min, duraciones 60/120, grilla con `MANTENIMIENTO`, concurrencia y `CHECK` de duración).
 
 ---
 
@@ -109,7 +120,9 @@ Un PR solo debería fusionarse con ambos jobs en verde.
 
 | Fecha | Ejecución | Resultado |
 | :--- | :--- | :--- |
-| 2026-11-28 | Local (MySQL 8.4) | ✅ 101 / 101 pruebas, 8 archivos |
+| 2026-11-28 | Local, tras el cambio #5 | ✅ 134 / 134 pruebas, 10 archivos (repetición ×3 de las de concurrencia sin fallos) |
+| 2026-11-28 | Local, código del cambio #5 con las pruebas de la v1.0 | ⚠️ 99 / 101: fallan justo los 2 escenarios cuyo resultado esperado cambió (turno contiguo y grilla) |
+| 2026-11-28 | Local (MySQL 8.4), antes del cambio | ✅ 101 / 101 pruebas, 8 archivos |
 | 2026-11-15 | Local contra el MySQL de Docker | ✅ 101 / 101 |
 | 2026-11-15 | Repetición ×5 de las pruebas de concurrencia | ✅ sin fallos intermitentes |
 

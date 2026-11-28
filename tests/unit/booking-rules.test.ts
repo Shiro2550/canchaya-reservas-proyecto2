@@ -58,6 +58,13 @@ describe("Turnos válidos (BR-02)", () => {
     expect(codeOf(() => assertBookableSlot(date, minutes, now))).toBeUndefined();
   });
 
+  // CAMBIO #5 (BR-06B): reservas de 2 horas; deben terminar a las 23:00 como máximo.
+  it("con 120 minutos acepta empezar a las 21:00 y rechaza las 22:00 (terminaría a las 00:00)", () => {
+    expect(codeOf(() => assertBookableSlot("2026-11-21", 21 * 60, now, 120))).toBeUndefined();
+    expect(codeOf(() => assertBookableSlot("2026-11-21", 22 * 60, now, 120))).toBe("OUT_OF_OPERATING_HOURS");
+    expect(codeOf(() => assertBookableSlot("2026-11-21", 22 * 60, now, 60))).toBeUndefined();
+  });
+
   it("la grilla acepta de hoy a hoy + 30 días", () => {
     expect(codeOf(() => assertQueryableDate("2026-11-20", now))).toBeUndefined();
     expect(codeOf(() => assertQueryableDate("2026-12-20", now))).toBeUndefined();

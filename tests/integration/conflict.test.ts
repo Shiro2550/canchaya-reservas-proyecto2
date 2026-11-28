@@ -52,12 +52,21 @@ describe("Característica 1: Prevención de doble reserva", () => {
     });
   });
 
-  it("autoriza el horario contiguo inmediato (19:00) con end_time calculado y código CY-", async () => {
+  // CAMBIO #5 (BR-06A): en la v1.0 el turno contiguo se aceptaba (201); ahora el margen de 15 min lo impide.
+  it("rechaza el horario contiguo inmediato (19:00) con 409 por el margen de mantenimiento", async () => {
     const res = await createBooking(app, { start_time: "19:00" });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.code).toBe("BOOKING_CONFLICT");
+    expect(await prisma.booking.count()).toBe(1);
+  });
+
+  it("autoriza el siguiente turno libre después del margen (20:00) con end_time calculado y código CY-", async () => {
+    const res = await createBooking(app, { start_time: "20:00" });
     expect(res.statusCode).toBe(201);
     const body = res.json();
     expect(body.status).toBe("CONFIRMADA");
-    expect(body.end_time).toBe("20:00");
+    expect(body.end_time).toBe("21:00");
+    expect(body.duration_minutes).toBe(60);
     expect(body.booking_id).toMatch(/^CY-[2-9A-HJ-NP-Z]{8}$/);
   });
 

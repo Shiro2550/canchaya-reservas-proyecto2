@@ -76,13 +76,25 @@ flowchart LR
     C5 --> C6["6. Resultados y Verificación"]
 ```
 
-* **Detalle del Cambio Simulado:**  
-  * *Requerimiento:* **Buffer de Mantenimiento Obligatorio de 15 Minutos entre Turnos.**
-  * *Impacto en Especificación:* La cancha requiere 15 min de limpieza y acondicionamiento. Ningún partido puede comenzar inmediatamente al terminar otro; debe haber 15 min de separación mínima.
-* **Secuencia de Commits Evidenciables:**
-  1. Commit Estudiante 1: `docs(specs): add 15-minute maintenance buffer rule (BR-06)` + actualización de criterios de aceptación.
-  2. Commit Estudiante 2: `feat(core): apply maintenance buffer validation in booking conflict service`.
-  3. Commit Estudiante 3: `test(qa): add automated test verifying buffer violation rejection`.
+* **Detalle del Cambio Solicitado (issue #5, 2026-11-28):**
+  * *Requerimiento A:* **Margen de mantenimiento obligatorio de 15 minutos** entre partidos de la misma cancha (BR-06A).
+  * *Requerimiento B:* **Reservas de dos horas seguidas** en una sola reserva (BR-06B).
+  * *Decisión de diseño (issue #16, ADR-009):* inicios en hora exacta; los turnos vecinos de una reserva quedan en `MANTENIMIENTO`; duraciones de 60 o 120 minutos.
+* **Tareas del ciclo:**
+  * [x] **TASK-21:** Registrar la solicitud de cambio y la decisión de diseño (comentarios en #5 y #16).
+  * [x] **TASK-22:** Actualizar la especificación: BR-02, BR-06, RF-02, RF-03, `api.md` v1.3.0, `data-model.md` v1.1.0, `architecture.md` §9 y ADR-009.
+  * [x] **TASK-23:** Actualizar los criterios de aceptación: escenario del turno contiguo (201 → 409) y nueva Característica 5 (8 escenarios).
+  * [x] **TASK-24:** Actualizar este plan con las tareas del cambio.
+  * [x] **TASK-25:** Modificar el código: contrato compartido, dominio, servicio, grilla, migración con `CHECK` de duración y frontend (selector de 1 o 2 horas, estado `MANTENIMIENTO`).
+  * [x] **TASK-26:** Modificar las pruebas: actualizar las que cambian de resultado y agregar las de la Característica 5.
+  * [x] **TASK-27:** Ver resultados: suite completa y CI en verde, y evidencia del ciclo en `docs/cambio-requerimiento.md`.
+* **Secuencia de commits evidenciables (rama `change/5-buffer-2h`):**
+  1. `docs(spec)`: formalizar BR-06 y actualizar la especificación.
+  2. `docs(acceptance)`: actualizar los escenarios Gherkin.
+  3. `docs(plan)`: actualizar el plan y las tareas.
+  4. `feat(core)` / `feat(web)`: aplicar el cambio en el código.
+  5. `test(qa)`: actualizar y agregar las pruebas.
+  6. `docs(change)`: resultados y evidencia del ciclo.
 
 ---
 

@@ -5,6 +5,7 @@
 import { z } from "zod";
 import {
   BOOKING_STATUSES,
+  DEFAULT_BOOKING_DURATION,
   CUSTOMER_NAME_MAX,
   CUSTOMER_NAME_MIN,
   EMAIL_MAX_LENGTH,
@@ -60,16 +61,23 @@ export const customerEmailSchema = z
 
 export const courtIdSchema = z.string().min(1).max(10);
 
-/** Cuerpo de POST /api/v1/bookings. `end_time` lo calcula el servidor (RF-03). */
+/** Duración de la reserva: 60 o 120 minutos (BR-06B). */
+export const durationSchema = z
+  .union([z.literal(60), z.literal(120)], { error: "La duración debe ser de 60 o 120 minutos." })
+  .default(DEFAULT_BOOKING_DURATION);
+
+/** Cuerpo de POST /api/v1/bookings. `end_time` lo calcula el servidor: inicio + duración (RF-03, BR-06B). */
 export const createBookingRequestSchema = z.object({
   court_id: courtIdSchema,
   date: dateSchema,
   start_time: timeSchema,
+  duration_minutes: durationSchema,
   customer_name: customerNameSchema,
   customer_email: customerEmailSchema,
   customer_phone: customerPhoneSchema,
 });
 export type CreateBookingRequest = z.infer<typeof createBookingRequestSchema>;
+export type CreateBookingInput = z.input<typeof createBookingRequestSchema>;
 
 export const bookingResponseSchema = z.object({
   booking_id: z.string(),
@@ -78,6 +86,7 @@ export const bookingResponseSchema = z.object({
   date: z.string(),
   start_time: z.string(),
   end_time: z.string(),
+  duration_minutes: z.number().int(),
   customer_name: z.string(),
   customer_email: z.string(),
   customer_phone: z.string(),
@@ -99,6 +108,8 @@ export const availabilitySlotSchema = z.object({
   end_time: z.string(),
   status: z.enum(SLOT_STATUSES),
   available: z.boolean(),
+  /** Duración máxima reservable desde este inicio: 0, 60 o 120 (BR-06B). */
+  max_duration_minutes: z.number().int(),
 });
 export type AvailabilitySlot = z.infer<typeof availabilitySlotSchema>;
 

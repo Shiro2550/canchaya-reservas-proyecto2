@@ -23,13 +23,18 @@ export function slotStarts(): number[] {
 
 /**
  * Valida un turno solicitado. Orden dentro de la fase 2:
- * hora en punto → rango operativo → no en el pasado → máximo 30 días.
+ * hora en punto → rango operativo (incluye terminar a las 23:00 como máximo) → no en el pasado → máximo 30 días.
  */
-export function assertBookableSlot(date: string, startMinutes: number, now: LocalMoment): void {
+export function assertBookableSlot(
+  date: string,
+  startMinutes: number,
+  now: LocalMoment,
+  durationMinutes: number = SLOT_MINUTES,
+): void {
   if (startMinutes % SLOT_MINUTES !== 0) {
     throw new AppError("INVALID_TIME_SLOT", ERROR_MESSAGES.INVALID_TIME_SLOT);
   }
-  if (startMinutes < OPENING_MINUTES || startMinutes + SLOT_MINUTES > CLOSING_MINUTES) {
+  if (startMinutes < OPENING_MINUTES || startMinutes + durationMinutes > CLOSING_MINUTES) {
     throw new AppError("OUT_OF_OPERATING_HOURS", ERROR_MESSAGES.OUT_OF_OPERATING_HOURS);
   }
   // N_start ≤ Now() se rechaza (BR-02).

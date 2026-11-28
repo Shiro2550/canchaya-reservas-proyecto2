@@ -5,7 +5,7 @@
 **Rol Responsable:** Estudiante 1 — Product / Spec Lead (Ivan Wu)  
 **Destinatarios:** Estudiante 2 (Dev Lead) y Estudiante 3 (QA / DevOps Lead)  
 **Formato:** BDD / Gherkin (Given-When-Then)  
-**Versión:** 1.0.0  
+**Versión:** 1.1.0 (cambio de requerimiento #5 — BR-06)  
 
 ---
 
@@ -43,13 +43,21 @@ Característica: Prevención de doble reserva y solapamiento de horarios
   # en tests/unit/collision.test.ts. En la API REST pública, las solicitudes con minutos fraccionados
   # se rechazan previamente con HTTP 400 según el pipeline de validación.
 
-  Escenario: Reserva exitosa en horario contiguo inmediato (Sin solapamiento)
+  # MODIFICADO por el cambio de requerimiento #5 (BR-06A): en la v1.0 este escenario esperaba 201.
+  Escenario: Rechazo del horario contiguo inmediato por el margen de mantenimiento
     Cuando un cliente solicita reservar la cancha "C1" para la fecha "2026-11-20"
       a las "19:00" con datos válidos
+    Entonces el sistema debe rechazar la creación de la reserva
+    Y debe responder con código 409 Conflicto
+    Porque entre el fin de la reserva existente (19:00) y el inicio solicitado no hay 15 minutos de margen.
+
+  Escenario: Reserva exitosa en el siguiente turno libre después del margen
+    Cuando un cliente solicita reservar la cancha "C1" para la fecha "2026-11-20"
+      a las "20:00" con datos válidos
     Entonces el sistema debe autorizar la creación de la reserva
     Y debe responder con código 201 Creado
     Y el estado de la reserva debe ser "CONFIRMADA"
-    Y la respuesta debe incluir "end_time" igual a "20:00"
+    Y la respuesta debe incluir "end_time" igual a "21:00"
     Y debe retornar un código identificador único de reserva "booking_id" de 8 caracteres con prefijo "CY-".
 
   Escenario: Reserva en cancha diferente en el mismo horario
@@ -209,7 +217,66 @@ Característica: Grilla de disponibilidad dentro del rango permitido
 
 ---
 
-## 5. Guía para el Estudiante 3 (QA / DevOps Lead)
+## Característica 5: Margen de Mantenimiento y Reservas de Dos Horas (BR-06, cambio de requerimiento #5)
+
+```gherkin
+Característica: Margen de 15 minutos entre partidos y reservas de dos horas seguidas
+  Como administrador del complejo
+  Quiero 15 minutos libres entre partidos de la misma cancha para limpiarla y regarla
+  Y como jugador quiero poder reservar dos horas seguidas con un solo código.
+
+  Antecedentes:
+    Dado que la hora actual es "14:00" del día "2026-11-20" en zona America/Panama
+    Y la cancha "C1" tiene una reserva confirmada para la fecha "2026-11-20" de "18:00" a "19:00"
+
+  Escenario: Rechazo del turno inmediatamente anterior por el margen
+    Cuando un cliente solicita reservar la cancha "C1" a las "17:00" por 60 minutos
+    Entonces el sistema debe responder con código 409 Conflicto
+    Y el mensaje debe indicar "La cancha solicitada no está disponible en el horario seleccionado".
+
+  Escenario: El margen es por cancha
+    Cuando un cliente solicita reservar la cancha "C2" a las "19:00" por 60 minutos
+    Entonces el sistema debe responder con código 201 Creado.
+
+  Escenario: Reserva exitosa de dos horas seguidas
+    Cuando un cliente solicita reservar la cancha "C1" a las "15:00" con "duration_minutes" igual a 120
+    Entonces el sistema debe responder con código 201 Creado
+    Y la respuesta debe incluir "end_time" igual a "17:00" y "duration_minutes" igual a 120
+    Y debe existir una sola reserva con un solo código "booking_id".
+
+  Escenario: Rechazo de dos horas que invaden el margen de otra reserva
+    Cuando un cliente solicita reservar la cancha "C1" a las "16:00" con "duration_minutes" igual a 120
+    Entonces el sistema debe responder con código 409 Conflicto
+    Porque terminaría a las "18:00" sin los 15 minutos de margen.
+
+  Escenario: Rechazo de dos horas que terminan después del cierre
+    Cuando un cliente solicita reservar la cancha "C2" a las "22:00" con "duration_minutes" igual a 120
+    Entonces el sistema debe responder con código 400 Solicitud Incorrecta
+    Y el código de error debe ser "OUT_OF_OPERATING_HOURS".
+
+  Escenario: Rechazo de una duración no permitida
+    Cuando un cliente solicita reservar con "duration_minutes" igual a 90
+    Entonces el sistema debe responder con código 422 Entidad No Procesable
+    Y el código de error debe ser "VALIDATION_ERROR".
+
+  Escenario: Grilla con turnos en mantenimiento y duración máxima
+    Cuando consulto la disponibilidad de la cancha "C1" para la fecha "2026-11-20"
+    Entonces el slot de "18:00" debe tener estado "OCUPADO"
+    Y los slots de "17:00" y "19:00" deben tener estado "MANTENIMIENTO" y no estar disponibles
+    Y el slot de "16:00" debe estar "DISPONIBLE" con "max_duration_minutes" igual a 60
+    Y el slot de "20:00" debe estar "DISPONIBLE" con "max_duration_minutes" igual a 120
+    Y el slot de "22:00" debe estar "DISPONIBLE" con "max_duration_minutes" igual a 60.
+
+  Escenario: Cancelar una reserva de dos horas libera ambas horas
+    Dado que existe una reserva confirmada de la cancha "C2" de "10:00" a "12:00"
+    Cuando el cliente cancela esa reserva con su código
+    Entonces el sistema debe responder con código 200 OK
+    Y los slots de "10:00" y "11:00" de la cancha "C2" deben volver a estar "DISPONIBLE".
+```
+
+---
+
+## 6. Guía para el Estudiante 3 (QA / DevOps Lead)
 
 * **Convención de Nombres y Stack de Testing:** Siguiendo la arquitectura TypeScript (Vitest + Supertest), la suite se organizará en:
   * **Prueba Primordial de Anticolisión (OBLIGATORIA):** `tests/integration/conflict.test.ts` implementa las aserciones de concurrencia y conflicto (Característica 1).

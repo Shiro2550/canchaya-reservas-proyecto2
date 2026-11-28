@@ -3,9 +3,9 @@
 **Proyecto:** Sistema de Reservas Especializado de Canchas Deportivas (`CanchaYa`)  
 **Curso:** Tópicos Especiales II — Prof. Regis Rivera  
 **Rol Responsable:** Estudiante 2 — Architecture / Development Lead (David)  
-**Versión:** 1.2.0  
+**Versión:** 1.3.0 (cambio de requerimiento #5 — BR-06)  
 **Fecha:** 2026-11-15  
-**Estado:** v1.1.0 aprobada (PR #23); v1.2.0 en revisión (issue #22)  
+**Estado:** v1.2.0 aprobada (PR #24); v1.3.0 en revisión (issue #5)  
 
 ---
 
@@ -26,15 +26,19 @@
   Valores de `sport`: `FUTBOL_7`, `PADEL`, `TENIS`, `BASQUETBOL`. `hourly_rate` se envía como texto decimal para no perder precisión.
 
 ### `GET /api/v1/courts/{id}/availability?date=YYYY-MM-DD`
-* **Descripción:** Retorna la grilla de slots discretos de 60 min (08:00 a 23:00 en zona horaria America/Panama) para una fecha dada, indicando el estado de cada horario: `DISPONIBLE`, `OCUPADO` o `PASADO` (horas del día actual que ya transcurrieron).
+* **Descripción:** Retorna la grilla de slots discretos de 60 min (08:00 a 23:00 en zona horaria America/Panama) para una fecha dada, indicando el estado de cada horario: `DISPONIBLE`, `OCUPADO`, `MANTENIMIENTO` (bloqueado por el margen de 15 min, BR-06) o `PASADO` (horas del día actual que ya transcurrieron), y la duración máxima que se puede reservar desde ese inicio (`max_duration_minutes`: 0, 60 o 120).
 * **Respuesta 200 OK:**
   ```json
   [
-    { "start_time": "08:00", "end_time": "09:00", "status": "PASADO", "available": false },
-    { "start_time": "10:00", "end_time": "11:00", "status": "DISPONIBLE", "available": true },
-    { "start_time": "18:00", "end_time": "19:00", "status": "OCUPADO", "available": false }
+    { "start_time": "08:00", "end_time": "09:00", "status": "PASADO", "available": false, "max_duration_minutes": 0 },
+    { "start_time": "10:00", "end_time": "11:00", "status": "DISPONIBLE", "available": true, "max_duration_minutes": 120 },
+    { "start_time": "16:00", "end_time": "17:00", "status": "DISPONIBLE", "available": true, "max_duration_minutes": 60 },
+    { "start_time": "17:00", "end_time": "18:00", "status": "MANTENIMIENTO", "available": false, "max_duration_minutes": 0 },
+    { "start_time": "18:00", "end_time": "19:00", "status": "OCUPADO", "available": false, "max_duration_minutes": 0 },
+    { "start_time": "19:00", "end_time": "20:00", "status": "MANTENIMIENTO", "available": false, "max_duration_minutes": 0 }
   ]
   ```
+  *(Ejemplo con una reserva de 18:00 a 19:00: los turnos de 17:00 y 19:00 quedan en `MANTENIMIENTO`, y desde las 16:00 solo cabe 1 hora.)*
 * **Rango de fechas:** de hoy a hoy + 30 días, en hora de Panamá (BR-02, `specs/business-rules.md` sección 2.3).
 * **Respuesta 400 Bad Request:** Fecha anterior a hoy (`PAST_DATE_TIME`) o a más de 30 días (`MAX_ADVANCE_EXCEEDED`).
 * **Respuesta 404 Not Found:** La cancha no existe o está inactiva (`COURT_NOT_FOUND`).
@@ -45,13 +49,14 @@
 ## 2. Endpoints de Reservas
 
 ### `POST /api/v1/bookings`
-* **Descripción:** Intenta registrar una nueva reserva sin login. El cliente envía únicamente `start_time`; el servidor calcula `end_time = start_time + 60 min` y valida reglas de horario (BR-02) y anticolisión (BR-01).
+* **Descripción:** Intenta registrar una nueva reserva sin login. El cliente envía `start_time` y `duration_minutes` (`60` o `120`, opcional, por defecto `60`); el servidor calcula `end_time = start_time + duration_minutes` y valida reglas de horario (BR-02) y anticolisión con el margen de 15 minutos (BR-01 + BR-06).
 * **Cuerpo de Solicitud (JSON):**
   ```json
   {
     "court_id": "C1",
     "date": "2026-11-20",
     "start_time": "18:00",
+    "duration_minutes": 120,
     "customer_name": "Carlos Méndez",
     "customer_email": "carlos@example.com",
     "customer_phone": "+507 6123-4567"
@@ -65,7 +70,8 @@
     "court_name": "Cancha 1 - Fútbol 7 Sintético",
     "date": "2026-11-20",
     "start_time": "18:00",
-    "end_time": "19:00",
+    "end_time": "20:00",
+    "duration_minutes": 120,
     "customer_name": "Carlos Méndez",
     "customer_email": "carlos@example.com",
     "customer_phone": "+507 6123-4567",
@@ -73,9 +79,9 @@
     "created_at": "2026-11-11T21:00:00Z"
   }
   ```
-* **Respuesta 400 Bad Request:** Violación de reglas de tiempo (fuera de rango 08:00-23:00, hora no exacta ej. 17:30, fecha pasada o fecha > 30 días).
-* **Respuesta 409 Conflict:** Cuando el horario solicitado colisiona con una reserva existente activa (`CONFIRMADA`).
-* **Respuesta 422 Unprocessable Entity:** Formato de email inválido, nombre fuera de rango (3-80) o teléfono fuera de 7-15 dígitos numéricos.
+* **Respuesta 400 Bad Request:** Violación de reglas de tiempo (fuera de rango 08:00-23:00 o terminaría después de las 23:00, hora no exacta ej. 17:30, fecha pasada o fecha > 30 días).
+* **Respuesta 409 Conflict:** Cuando el horario solicitado colisiona con una reserva existente activa (`CONFIRMADA`) o no respeta los 15 minutos de margen (BR-06).
+* **Respuesta 422 Unprocessable Entity:** Formato de email inválido, nombre fuera de rango (3-80), teléfono fuera de 7-15 dígitos numéricos o `duration_minutes` distinto de 60 y 120.
 
 ### `GET /api/v1/bookings/{booking_id}`
 * **Descripción:** Consulta el estado y detalle de una reserva mediante su código localizador. Si la reserva estaba `CONFIRMADA` pero su hora de fin ya pasó en hora de Panamá, se retorna como `COMPLETADA` mediante evaluación perezosa.

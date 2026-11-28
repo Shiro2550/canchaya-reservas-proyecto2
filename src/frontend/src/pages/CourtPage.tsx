@@ -55,7 +55,7 @@ export function CourtPage() {
           <div>
             <p className="text-sm font-medium text-white/80">{SPORT_LABELS[court.sport]}</p>
             <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{court.name}</h1>
-            <p className="text-sm text-white/90">{formatMoney(court.hourly_rate)} por hora · turnos de 60 minutos</p>
+            <p className="text-sm text-white/90">{formatMoney(court.hourly_rate)} por hora · reservas de 1 o 2 horas</p>
           </div>
         </header>
       ) : (

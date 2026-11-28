@@ -3,9 +3,9 @@
 **Proyecto:** Sistema de Reservas Especializado de Canchas Deportivas (`CanchaYa`)  
 **Curso:** Tópicos Especiales II — Prof. Regis Rivera  
 **Rol Responsable:** Estudiante 2 — Architecture / Development Lead (David)  
-**Versión:** 1.0.0  
+**Versión:** 1.1.0 (cambio de requerimiento #5)  
 **Fecha:** 2026-11-15  
-**Estado:** Aprobado (PR #23, cierra #21 y #14)  
+**Estado:** v1.0.0 aprobada (PR #23); v1.1.0 en revisión (issue #5)  
 
 ---
 
@@ -34,7 +34,7 @@ erDiagram
         varchar court_id FK
         date booking_date "hora de Panamá"
         time start_time "hora de Panamá"
-        time end_time "start_time + 60 min"
+        time end_time "start_time + 60 o 120 min"
         varchar customer_name
         varchar customer_phone
         varchar customer_email
@@ -95,7 +95,7 @@ erDiagram
 | `court_id` | `VARCHAR(10)` | NOT NULL, FK → `courts.id` | Cancha reservada. `ON DELETE RESTRICT`: no se puede borrar una cancha con reservas. |
 | `booking_date` | `DATE` | NOT NULL | Fecha del turno en hora de Panamá. |
 | `start_time` | `TIME` | NOT NULL, `CHECK (start_time >= '08:00:00')` | Inicio del turno (BR-02). |
-| `end_time` | `TIME` | NOT NULL, `CHECK (end_time > start_time AND end_time <= '23:00:00')` | Calculado por el servidor: `start_time + 60 min` (RF-03). |
+| `end_time` | `TIME` | NOT NULL, `CHECK (end_time > start_time AND end_time <= '23:00:00')`, `CHECK` de duración 60 o 120 min | Calculado por el servidor: `start_time + duration_minutes` (RF-03, BR-06B). |
 | `customer_name` | `VARCHAR(80)` | NOT NULL | 3 a 80 caracteres (BR-03; el mínimo se valida en la API). |
 | `customer_phone` | `VARCHAR(25)` | NOT NULL | Se guarda como lo escribió el cliente: 7 a 15 dígitos más `+`, espacios, guiones o paréntesis (BR-03). |
 | `customer_email` | `VARCHAR(254)` | NOT NULL | Longitud máxima de un correo (RFC 5321). Formato validado en la API. |
@@ -237,6 +237,9 @@ CREATE TABLE bookings (
     CHECK (REGEXP_LIKE(booking_code, '^CY-[2-9A-HJ-NP-Z]{8}$', 'c')),
   CONSTRAINT chk_bookings_start CHECK (start_time >= '08:00:00'),
   CONSTRAINT chk_bookings_end CHECK (end_time > start_time AND end_time <= '23:00:00'),
+  -- Añadido por la migración 20261128000000_booking_duration (BR-06B, issue #5):
+  CONSTRAINT chk_bookings_duration
+    CHECK (TIME_TO_SEC(end_time) - TIME_TO_SEC(start_time) IN (3600, 7200)),
   CONSTRAINT chk_bookings_cancelled
     CHECK ((status = 'CANCELADA') = (cancelled_at IS NOT NULL))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
@@ -256,7 +259,8 @@ CREATE TABLE booking_events (
 
 ---
 
-## 10. Impacto del Cambio de Requerimiento (Buffer de 15 min, issue #16)
+## 10. Cambio de Requerimiento Aplicado (BR-06, issue #5)
 
-* La columna `active_slot` y su índice único solo impiden reservas con **el mismo inicio**. El margen de 15 minutos entre turnos lo controla la consulta de solapamiento del servicio (barrera principal), que recibirá el margen como parámetro.
-* Si el Product Lead elige redefinir la grilla (por ejemplo, bloques cada 75 minutos), el modelo no cambia: `start_time` y `end_time` ya admiten cualquier minuto y los `CHECK` solo exigen el rango 08:00–23:00.
+* **Margen de 15 minutos (BR-06A):** no requiere cambios de esquema. Lo aplica la barrera principal (bloqueo de la cancha + consulta de solapamiento con el margen como parámetro). La columna `active_slot` y su índice único siguen impidiendo dos reservas confirmadas con **el mismo inicio** como respaldo.
+* **Reservas de 2 horas (BR-06B):** una sola fila con `end_time = start_time + 120 min`. La migración `20261128000000_booking_duration` agrega `chk_bookings_duration`, para que la base rechace cualquier duración distinta de 60 o 120 minutos aunque la aplicación fallara.
+* Una reserva de 2 horas solo tiene un `start_time`, así que el índice único no detecta un solape que empiece a media reserva: eso lo cubre la barrera principal, verificada con pruebas de integración y de concurrencia.
