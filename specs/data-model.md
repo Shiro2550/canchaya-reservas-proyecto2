@@ -34,7 +34,7 @@ erDiagram
         varchar court_id FK
         date booking_date "hora de Panamá"
         time start_time "hora de Panamá"
-        time end_time "start_time + 60 min"
+        time end_time "start_time + 60 o 120 min"
         varchar customer_name
         varchar customer_phone
         varchar customer_email

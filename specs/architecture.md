@@ -18,7 +18,7 @@
 | :--- | :--- | :--- |
 | **AS-01** | **Administrador fuera de alcance en la v1.** US-06 (agenda general) y el bloqueo de canchas no se implementan. Las canchas se cargan mediante datos semilla (*seed*) en la base de datos. | **Aprobado** — Registrado en `docs/decisions.md` (ADR-006) |
 | **AS-02** | Estados canónicos de la reserva: `CONFIRMADA`, `CANCELADA`, `COMPLETADA`. | **Aprobado** — Unificado en RF-08, US-04, BR-04 y ADR-007 |
-| **AS-03** | El cliente envía solo `start_time`; el servidor calcula `end_time = start_time + 60 min`. | **Aprobado** — Formalizado en RF-03, BR-02 y `specs/api.md` |
+| **AS-03** | El cliente envía `start_time` y `duration_minutes` (60 o 120, por defecto 60); el servidor calcula `end_time = start_time + duración`. | **Aprobado** — Formalizado en RF-03, BR-02, BR-06 y `specs/api.md` (actualizado por el cambio #5) |
 | **AS-04** | Zona horaria del complejo: **America/Panama** (UTC−5, sin horario de verano). | **Aprobado** — Registrado en BR-02 y `docs/decisions.md` (ADR-007) |
 | **AS-05** | El estado `COMPLETADA` se calcula al leer la reserva (si está `CONFIRMADA` y ya pasó su hora de fin), sin tareas programadas. | **Aprobado** — Formalizado en BR-04 y ADR-007 |
 | **AS-06** | Códigos HTTP y orden de validación según la sección 6 de este documento. | **Aprobado** — Formalizado en BR-05, `specs/api.md` y `specs/acceptance-criteria.md` |
@@ -279,8 +279,8 @@ La decisión de mantener los inicios en hora exacta está en ADR-009 (issue #16)
 | Pantalla | Ruta | Historia | Contenido |
 | :--- | :--- | :--- | :--- |
 | Catálogo de canchas | `/` | US-01 | Tarjetas por cancha con deporte, tarifa y filtro por deporte |
-| Disponibilidad | `/canchas/:courtId?fecha=` | US-01 | Selector de fecha (hoy a +30 días) y grilla de slots `DISPONIBLE` / `OCUPADO` / `PASADO`; se refresca cada 30 s y al volver a la pestaña (OC-04) |
-| Formulario de reserva | (modal en Disponibilidad) | US-02 | Nombre, teléfono y email; validación en vivo con los mismos esquemas Zod de la API |
+| Disponibilidad | `/canchas/:courtId?fecha=` | US-01 | Selector de fecha (hoy a +30 días) y grilla de slots `DISPONIBLE` / `OCUPADO` / `MANTENIMIENTO` / `PASADO` (con "hasta 2 h" donde caben dos horas); se refresca cada 30 s y al volver a la pestaña (OC-04) |
+| Formulario de reserva | (modal en Disponibilidad) | US-02 / BR-06B | Duración de 1 o 2 horas con precio total, nombre, teléfono y email; validación en vivo con los mismos esquemas Zod de la API |
 | Confirmación y Mi reserva | `/reserva/:code` | US-02 / US-04 / US-05 / OC-03 | Código destacado con botón de copiar, detalle, estado y cancelación con confirmación (oculta si faltan < 2 h) |
 | Buscar reserva | `/mi-reserva` | US-04 | Campo de código con validación de formato |
 | Conflicto | — | US-03 | Aviso con el mensaje oficial y actualización automática de la grilla al recibir `409` |
