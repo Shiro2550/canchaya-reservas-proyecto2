@@ -27,7 +27,7 @@ Para maximizar la conversión y reducir fricción:
 | :--- | :--- | :--- |
 | **Estudiante 1 — Product / Spec Lead** | **Ivan Wu** | Requisitos, ODD, SDD, Reglas de Negocio, Criterios de Aceptación, Backlog y Gestión de Cambios. |
 | **Estudiante 2 — Architecture / Dev Lead** | **David** | Arquitectura del software, Modelo de Datos, Contrato API e Implementación en `src/`. |
-| **Estudiante 3 — QA / DevOps Lead** | *(Compañero 3)* | Estrategia de testing, pruebas automatizadas en `tests/`, verificación de doble reserva y CI/CD. |
+| **Estudiante 3 — QA / DevOps Lead** | **Jacques Martinez** | Estrategia de testing, pruebas automatizadas en `tests/`, verificación de doble reserva y CI/CD. |
 
 ---
 
@@ -228,7 +228,7 @@ Otros comandos: `npm run typecheck` (verificar tipos), `npm run build` (compilar
 | 1. Corrección de Inconsistencias de Specs | ✅ Completado |
 | 2. Arquitectura y Diseño Técnico | ✅ Completado (PR #23 y #24) |
 | 3. Implementación Core | ✅ Completado (PR #30, #31, #32 y Docker) |
-| 4. Pruebas Automatizadas y CI | 🔄 Siguiente — QA Lead (101 pruebas ya disponibles como base) |
+| 4. Pruebas Automatizadas y CI | ✅ Completado (CI con GitHub Actions, 101 pruebas, `docs/testing.md`) |
 | 5. Cambio de Requerimiento: Buffer 15 min | ⏳ Tras la primera versión funcional — todo el equipo |
 
 **Flujo de trabajo:** cada trabajo se registra como issue en su milestone, se desarrolla en una rama con el número del issue (`feature/<n>-<nombre>`) y se integra con un Pull Request que cierra ese issue. Cada paso con IA se documenta en `docs/ai-log.md`.

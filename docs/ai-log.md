@@ -254,4 +254,21 @@
 
 ---
 
+### Entrada 17: Integración Continua y Plan de Pruebas (Milestone 4, Issue #36)
+* **Fecha:** 2026-11-28
+* **Responsable:** Estudiante 3 — QA / DevOps Lead (Jacques Martinez), ejecutado con asistencia de IA desde la cuenta del Dev Lead
+* **Actividad:** Auditoría del proyecto frente a los 13 requisitos del PDF, configuración de GitHub Actions y redacción del plan de pruebas con trazabilidad (TASK-16 a TASK-20).
+* **IA Utilizada:** Claude Code (aplicación de escritorio) — Claude Opus 5.5, usando GitHub CLI (`gh`).
+* **Solicitud (Prompt):**
+  > *"Verifica todo el proyecto y lo que tenemos en los milestones de GitHub, ya que solo faltaba la parte de test; lista un plan de acción para terminar los requerimientos mínimos de la entrega."* Luego: *"Hazlas tú y que queden a mi nombre; revisa los PR y avísame para aprobarlos."*
+* **Resultado Obtenido:**
+  * Auditoría: 101 pruebas en verde, tipos y build correctos. Faltaban el CI, `docs/testing.md` (seguía como plantilla), la revisión formal de los PR y el cambio de requerimiento obligatorio (punto 13 del PDF).
+  * `.github/workflows/ci.yml`: MySQL 8.4 como servicio, `npm ci`, verificación de tipos, migraciones, pruebas y build de la web, más un job que construye la imagen Docker.
+  * `docs/testing.md`: niveles de prueba, técnicas (reloj inyectable, base exclusiva), alcance de la rúbrica por archivo (101 pruebas) y **matriz de los 21 escenarios Gherkin con su prueba** (todos cubiertos).
+  * README con Jacques Martinez como Estudiante 3; TASK-16 a TASK-20 marcadas como completadas.
+* **Decisión Tomada:**
+  Las pruebas que escribió el Dev Lead durante el milestone 3 cubren los criterios de aceptación, así que el milestone 4 se centra en automatizar su ejecución (CI) y documentar la trazabilidad. Las pruebas E2E con navegador quedan fuera de la v1.
+
+---
+
 *(Nuevas entradas se añadirán conforme los Estudiantes 2 y 3 avancen en arquitectura, implementación y testing, o cuando se aplique el cambio inesperado de requerimiento).*
