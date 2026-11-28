@@ -85,9 +85,9 @@ flowchart LR
   * [x] **TASK-22:** Actualizar la especificación: BR-02, BR-06, RF-02, RF-03, `api.md` v1.3.0, `data-model.md` v1.1.0, `architecture.md` §9 y ADR-009.
   * [x] **TASK-23:** Actualizar los criterios de aceptación: escenario del turno contiguo (201 → 409) y nueva Característica 5 (8 escenarios).
   * [x] **TASK-24:** Actualizar este plan con las tareas del cambio.
-  * [ ] **TASK-25:** Modificar el código: contrato compartido, dominio, servicio, grilla, migración con `CHECK` de duración y frontend (selector de 1 o 2 horas, estado `MANTENIMIENTO`).
-  * [ ] **TASK-26:** Modificar las pruebas: actualizar las que cambian de resultado y agregar las de la Característica 5.
-  * [ ] **TASK-27:** Ver resultados: suite completa y CI en verde, y evidencia del ciclo en `docs/cambio-requerimiento.md`.
+  * [x] **TASK-25:** Modificar el código: contrato compartido, dominio, servicio, grilla, migración con `CHECK` de duración y frontend (selector de 1 o 2 horas, estado `MANTENIMIENTO`).
+  * [x] **TASK-26:** Modificar las pruebas: actualizar las que cambian de resultado y agregar las de la Característica 5.
+  * [x] **TASK-27:** Ver resultados: suite completa y CI en verde, y evidencia del ciclo en `docs/cambio-requerimiento.md`.
 * **Secuencia de commits evidenciables (rama `change/5-buffer-2h`):**
   1. `docs(spec)`: formalizar BR-06 y actualizar la especificación.
   2. `docs(acceptance)`: actualizar los escenarios Gherkin.

@@ -79,7 +79,7 @@ El proyecto cumple estrictamente con la estructura solicitada en la guía de eva
 
 Para cumplir con la sección 13 de la rúbrica del proyecto (*"Introducir un cambio inesperado a mitad de desarrollo y mostrar evidencia de su ciclo completo"*), el equipo tiene formalizado el flujo trazable:
 1. **Cambio Solicitado:** Introducción de un *Margen de Mantenimiento / Buffer Obligatorio de 15 minutos entre turnos*.
-2. **Ciclo de Trazabilidad:**
+2. **Ciclo de Trazabilidad** (aplicado el 2026-11-28 junto con las reservas de 2 horas; evidencia paso a paso en `docs/cambio-requerimiento.md`):
    * Actualización de `specs/business-rules.md` (Product Lead).
    * Actualización de `specs/acceptance-criteria.md` (Product Lead).
    * Actualización de `specs/implementation-plan.md` (Product Lead).
@@ -229,6 +229,6 @@ Otros comandos: `npm run typecheck` (verificar tipos), `npm run build` (compilar
 | 2. Arquitectura y Diseño Técnico | ✅ Completado (PR #23 y #24) |
 | 3. Implementación Core | ✅ Completado (PR #30, #31, #32 y Docker) |
 | 4. Pruebas Automatizadas y CI | ✅ Completado (CI con GitHub Actions, 101 pruebas, `docs/testing.md`) |
-| 5. Cambio de Requerimiento: Buffer 15 min | ⏳ Tras la primera versión funcional — todo el equipo |
+| 5. Cambio de Requerimiento: Buffer 15 min | ✅ Completado: margen de 15 min + reservas de 2 h (ver `docs/cambio-requerimiento.md`) |
 
 **Flujo de trabajo:** cada trabajo se registra como issue en su milestone, se desarrolla en una rama con el número del issue (`feature/<n>-<nombre>`) y se integra con un Pull Request que cierra ese issue. Cada paso con IA se documenta en `docs/ai-log.md`.

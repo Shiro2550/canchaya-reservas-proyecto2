@@ -271,4 +271,22 @@
 
 ---
 
+### Entrada 18: Cambio Inesperado de Requerimiento — Margen de 15 Minutos y Reservas de 2 Horas (Milestone 5, Issue #5)
+* **Fecha:** 2026-11-28
+* **Responsable:** Todo el equipo (Product, Dev y QA), ejecutado con asistencia de IA desde la cuenta del Dev Lead
+* **Actividad:** Ciclo completo del cambio exigido por la rúbrica (punto 13): solicitud → especificación → criterios de aceptación → plan → código → pruebas → resultados, con un commit identificable por paso en la rama `change/5-buffer-2h`.
+* **IA Utilizada:** Claude Code (aplicación de escritorio) — Claude Opus 5.5, con GitHub CLI, Prisma CLI y el navegador integrado.
+* **Solicitud (Prompt):**
+  > *"Intervalo de 15 minutos y que se pueda usar dos horas seguidas en una sola reservación."* Aclaraciones: inicios en hora exacta y duraciones de 1 o 2 horas.
+* **Resultado Obtenido:**
+  * Especificación v1.1: BR-06 (A: margen, B: 2 horas), BR-01/BR-02, RF-02/RF-03, `api.md` v1.3.0, `data-model.md` v1.1.0 y ADR-009. Criterios: el turno contiguo pasa de 201 a 409 y se agrega la Característica 5 (30 escenarios en total).
+  * Código: margen de 0 a 15 min, duraciones 60/120, estado de grilla `MANTENIMIENTO` y `max_duration_minutes`, migración con `CHECK` de duración y selector de 1 o 2 horas con precio total en la web.
+  * **Evidencia de protección:** con el código cambiado y las pruebas de la v1.0, la suite dio 99/101; fallaron justo los 2 escenarios cuyo resultado esperado cambió. Tras actualizar las pruebas: **134/134** (33 nuevas), concurrencia estable ×3 y diff de Prisma vacío.
+  * Verificación en el navegador: turnos vecinos en "Mantenimiento" y selector 1 h ($60) / 2 h ($120). Se corrigió el encabezado de la cancha, que seguía diciendo "turnos de 60 minutos".
+  * `docs/cambio-requerimiento.md` reúne el ciclo con enlaces a cada commit.
+* **Decisión Tomada:**
+  Mantener los inicios en hora exacta (ADR-009), aunque cada reserva bloquee los turnos vecinos, porque el cambio queda acotado, es compatible con los clientes existentes (`duration_minutes` es opcional) y su trazabilidad es fácil de demostrar en la presentación.
+
+---
+
 *(Nuevas entradas se añadirán conforme los Estudiantes 2 y 3 avancen en arquitectura, implementación y testing, o cuando se aplique el cambio inesperado de requerimiento).*
